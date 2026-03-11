@@ -1,0 +1,356 @@
+import React, { useState, useEffect } from 'react';
+import { Home, QrCode, Scan, Clock, Wallet, ChevronLeft, CheckCircle2, CreditCard, ArrowDownCircle, ArrowUpCircle, Store } from 'lucide-react';
+
+export default function App() {
+  // --- State ---
+  const [balance, setBalance] = useState(15000); // 初期残高: 15,000円
+  const [view, setView] = useState('home'); // home, show_qr, scan_qr, confirm_pay, history, success
+  const [transactions, setTransactions] = useState([
+    { id: 1, type: 'payment', title: 'コンビニエンスストア', amount: -650, date: new Date(Date.now() - 3600000).toLocaleString('ja-JP', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) },
+    { id: 2, type: 'payment', title: 'ドラッグストア', amount: -1200, date: new Date(Date.now() - 86400000).toLocaleString('ja-JP', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) },
+    { id: 3, type: 'charge', title: '銀行口座チャージ', amount: 10000, date: new Date(Date.now() - 172800000).toLocaleString('ja-JP', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) },
+  ]);
+  const [draftPayment, setDraftPayment] = useState(null);
+  const [qrCodeData, setQrCodeData] = useState('dummy-data');
+
+  // QRコードを定期的に更新するシミュレーション
+  useEffect(() => {
+    if (view === 'show_qr') {
+      const interval = setInterval(() => {
+        setQrCodeData(`token-${Math.random().toString(36).substr(2, 9)}`);
+      }, 5000);
+      return () => clearInterval(interval);
+    }
+  }, [view]);
+
+  // --- Handlers ---
+  const handleSimulateScan = () => {
+    // スキャン成功をシミュレートし、支払い確認画面へ遷移
+    setDraftPayment({
+      storeName: 'カフェ・ド・テスト',
+      amount: 450,
+    });
+    setView('confirm_pay');
+  };
+
+  const handleConfirmPayment = () => {
+    if (balance >= draftPayment.amount) {
+      setBalance(prev => prev - draftPayment.amount);
+      const newTransaction = {
+        id: Date.now(),
+        type: 'payment',
+        title: draftPayment.storeName,
+        amount: -draftPayment.amount,
+        date: new Date().toLocaleString('ja-JP', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+      };
+      setTransactions([newTransaction, ...transactions]);
+      setView('success');
+    } else {
+      alert('残高が不足しています。');
+    }
+  };
+
+  const handleCharge = () => {
+    const chargeAmount = 5000;
+    setBalance(prev => prev + chargeAmount);
+    const newTransaction = {
+      id: Date.now(),
+      type: 'charge',
+      title: 'クレジットカードチャージ',
+      amount: chargeAmount,
+      date: new Date().toLocaleString('ja-JP', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+    };
+    setTransactions([newTransaction, ...transactions]);
+    alert('5,000円をチャージしました。');
+  };
+
+  // --- Renderers ---
+
+  const renderHome = () => (
+    <div className="flex flex-col h-full bg-gray-50">
+      {/* Header */}
+      <div className="bg-blue-600 text-white p-6 pb-8 rounded-b-3xl shadow-md">
+        <h1 className="text-xl font-bold mb-4">Gemini Pay</h1>
+        <div className="bg-white/20 p-4 rounded-xl backdrop-blur-sm">
+          <p className="text-sm opacity-90 mb-1">現在の残高</p>
+          <div className="flex items-baseline space-x-1">
+            <span className="text-2xl font-bold">¥</span>
+            <span className="text-4xl font-extrabold tracking-tight">{balance.toLocaleString()}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Actions */}
+      <div className="grid grid-cols-3 gap-4 p-6 -mt-6">
+        <button onClick={() => setView('show_qr')} className="bg-white p-4 rounded-2xl shadow-sm flex flex-col items-center justify-center space-y-2 hover:bg-gray-50 transition">
+          <div className="bg-blue-100 p-3 rounded-full text-blue-600">
+            <QrCode size={28} />
+          </div>
+          <span className="text-xs font-bold text-gray-700">支払う</span>
+        </button>
+        <button onClick={() => setView('scan_qr')} className="bg-white p-4 rounded-2xl shadow-sm flex flex-col items-center justify-center space-y-2 hover:bg-gray-50 transition">
+          <div className="bg-green-100 p-3 rounded-full text-green-600">
+            <Scan size={28} />
+          </div>
+          <span className="text-xs font-bold text-gray-700">読み取る</span>
+        </button>
+        <button onClick={handleCharge} className="bg-white p-4 rounded-2xl shadow-sm flex flex-col items-center justify-center space-y-2 hover:bg-gray-50 transition">
+          <div className="bg-orange-100 p-3 rounded-full text-orange-600">
+            <Wallet size={28} />
+          </div>
+          <span className="text-xs font-bold text-gray-700">チャージ</span>
+        </button>
+      </div>
+
+      {/* Recent History Preview */}
+      <div className="px-6 flex-1">
+        <div className="flex justify-between items-center mb-4">
+          <h2 className="text-sm font-bold text-gray-500">最近の利用履歴</h2>
+          <button onClick={() => setView('history')} className="text-sm text-blue-600 font-bold flex items-center">
+            すべて見る
+          </button>
+        </div>
+        <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
+          {transactions.slice(0, 3).map((tx, idx) => (
+            <div key={tx.id} className={`flex items-center justify-between p-4 ${idx !== 2 ? 'border-b border-gray-100' : ''}`}>
+              <div className="flex items-center space-x-3">
+                <div className={`p-2 rounded-full ${tx.type === 'payment' ? 'bg-red-50 text-red-500' : 'bg-blue-50 text-blue-500'}`}>
+                  {tx.type === 'payment' ? <Store size={20} /> : <ArrowDownCircle size={20} />}
+                </div>
+                <div>
+                  <p className="font-bold text-sm text-gray-800">{tx.title}</p>
+                  <p className="text-xs text-gray-400">{tx.date}</p>
+                </div>
+              </div>
+              <span className={`font-bold ${tx.type === 'payment' ? 'text-gray-800' : 'text-blue-600'}`}>
+                {tx.type === 'payment' ? '' : '+'} {tx.amount.toLocaleString()}円
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderShowQR = () => (
+    <div className="flex flex-col h-full bg-white">
+      <div className="p-4 flex items-center border-b border-gray-100">
+        <button onClick={() => setView('home')} className="p-2 text-gray-500 hover:bg-gray-100 rounded-full">
+          <ChevronLeft size={24} />
+        </button>
+        <h2 className="flex-1 text-center font-bold text-gray-800 mr-10">コード支払い</h2>
+      </div>
+      <div className="flex-1 flex flex-col items-center justify-center p-6 space-y-8">
+        <div className="text-center space-y-2">
+          <p className="text-gray-500 text-sm">レジでこの画面を提示してください</p>
+          <div className="inline-block bg-blue-50 text-blue-600 px-4 py-1 rounded-full text-xs font-bold">
+            残高: ¥{balance.toLocaleString()}
+          </div>
+        </div>
+        
+        {/* バーコードモック */}
+        <div className="w-full h-24 bg-gray-800 flex flex-col justify-end pb-2 overflow-hidden relative opacity-90">
+             <div className="absolute inset-0 flex justify-around px-2">
+                {[...Array(30)].map((_, i) => (
+                  <div key={i} className={`bg-white h-full ${i%3===0 ? 'w-2' : i%2===0 ? 'w-1' : 'w-3'}`}></div>
+                ))}
+             </div>
+        </div>
+        <p className="text-xl tracking-[0.2em] font-mono text-gray-600">8291 0394 1123</p>
+
+        {/* QRコード表示 (APIを使用) */}
+        <div className="p-4 border-2 border-gray-100 rounded-2xl">
+          <img 
+            src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${qrCodeData}`} 
+            alt="Payment QR Code" 
+            className="w-48 h-48"
+          />
+        </div>
+        
+        <div className="w-full flex justify-center">
+            <button 
+                onClick={() => {
+                   setDraftPayment({ storeName: 'コンビニ決済 (POSモック)', amount: 800 });
+                   setView('confirm_pay');
+                }}
+                className="mt-4 px-6 py-2 bg-gray-100 text-gray-600 rounded-full text-sm hover:bg-gray-200 transition"
+            >
+                [テスト] お店が読み取ったことにする
+            </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderScanQR = () => (
+    <div className="flex flex-col h-full bg-black">
+      <div className="p-4 flex items-center text-white z-10 relative">
+        <button onClick={() => setView('home')} className="p-2 text-white hover:bg-white/20 rounded-full transition">
+          <ChevronLeft size={24} />
+        </button>
+        <h2 className="flex-1 text-center font-bold mr-10">QRコードを読み取る</h2>
+      </div>
+      
+      <div className="flex-1 relative flex items-center justify-center">
+        {/* カメラスキャン枠のモック */}
+        <div className="absolute inset-0 bg-black/50"></div>
+        <div className="relative z-10 w-64 h-64 border-2 border-green-400 rounded-3xl overflow-hidden">
+          <div className="w-full h-1 bg-green-400 animate-[scan_2s_ease-in-out_infinite] absolute top-0 left-0 shadow-[0_0_10px_#4ade80]"></div>
+        </div>
+        <div className="absolute bottom-32 left-0 right-0 text-center z-10 text-white font-medium drop-shadow-md">
+          お店のQRコードを枠内に<br/>収めてください
+        </div>
+
+        <button 
+          onClick={handleSimulateScan}
+          className="absolute bottom-10 z-10 bg-green-500 text-white px-8 py-4 rounded-full font-bold shadow-lg hover:bg-green-600 transition"
+        >
+          [テスト] QRコードを検出する
+        </button>
+      </div>
+
+      <style dangerouslySetInnerHTML={{__html: `
+        @keyframes scan {
+          0% { top: 0; }
+          50% { top: 100%; }
+          100% { top: 0; }
+        }
+      `}} />
+    </div>
+  );
+
+  const renderConfirmPay = () => (
+    <div className="flex flex-col h-full bg-gray-50">
+      <div className="p-4 flex items-center border-b border-gray-200 bg-white">
+        <button onClick={() => setView('home')} className="p-2 text-gray-500 hover:bg-gray-100 rounded-full">
+          <ChevronLeft size={24} />
+        </button>
+        <h2 className="flex-1 text-center font-bold text-gray-800 mr-10">お支払い確認</h2>
+      </div>
+      
+      <div className="flex-1 p-6 flex flex-col items-center justify-center">
+        <div className="bg-white w-full rounded-3xl shadow-sm p-8 flex flex-col items-center space-y-6">
+          <div className="w-20 h-20 bg-blue-50 rounded-full flex items-center justify-center text-blue-600">
+            <Store size={40} />
+          </div>
+          
+          <div className="text-center space-y-1">
+            <p className="text-gray-500 font-medium">支払先</p>
+            <h3 className="text-2xl font-bold text-gray-800">{draftPayment?.storeName}</h3>
+          </div>
+
+          <div className="w-full border-t border-dashed border-gray-300 my-4"></div>
+
+          <div className="text-center space-y-1">
+            <p className="text-gray-500 font-medium">お支払い金額</p>
+            <div className="flex items-baseline justify-center space-x-1">
+              <span className="text-3xl font-bold text-gray-800">¥</span>
+              <span className="text-5xl font-extrabold text-gray-800">{draftPayment?.amount.toLocaleString()}</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-auto w-full space-y-3 pt-8">
+          <button 
+            onClick={handleConfirmPayment}
+            className="w-full bg-blue-600 text-white py-4 rounded-2xl font-bold text-lg shadow-md hover:bg-blue-700 transition active:scale-95"
+          >
+            支払う
+          </button>
+          <button 
+            onClick={() => setView('home')}
+            className="w-full bg-gray-200 text-gray-700 py-4 rounded-2xl font-bold text-lg hover:bg-gray-300 transition"
+          >
+            キャンセル
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderSuccess = () => (
+    <div className="flex flex-col h-full bg-blue-600 text-white">
+      <div className="flex-1 flex flex-col items-center justify-center p-6 space-y-6">
+        <div className="animate-bounce">
+          <CheckCircle2 size={100} className="text-white drop-shadow-md" />
+        </div>
+        <h2 className="text-3xl font-bold drop-shadow-md">決済完了</h2>
+        
+        <div className="bg-white/10 backdrop-blur-md rounded-3xl p-6 w-full max-w-sm space-y-4">
+          <div className="flex justify-between items-center border-b border-white/20 pb-4">
+            <span className="text-white/80">支払先</span>
+            <span className="font-bold">{draftPayment?.storeName}</span>
+          </div>
+          <div className="flex justify-between items-center border-b border-white/20 pb-4">
+            <span className="text-white/80">支払金額</span>
+            <span className="font-bold text-xl">¥{draftPayment?.amount.toLocaleString()}</span>
+          </div>
+          <div className="flex justify-between items-center">
+            <span className="text-white/80">現在の残高</span>
+            <span className="font-bold text-xl">¥{balance.toLocaleString()}</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="p-6">
+        <button 
+          onClick={() => setView('home')}
+          className="w-full bg-white text-blue-600 py-4 rounded-2xl font-bold text-lg shadow-lg hover:bg-gray-50 transition active:scale-95"
+        >
+          ホームに戻る
+        </button>
+      </div>
+    </div>
+  );
+
+  const renderHistory = () => (
+    <div className="flex flex-col h-full bg-gray-50">
+      <div className="p-4 flex items-center border-b border-gray-200 bg-white sticky top-0 z-10">
+        <button onClick={() => setView('home')} className="p-2 text-gray-500 hover:bg-gray-100 rounded-full">
+          <ChevronLeft size={24} />
+        </button>
+        <h2 className="flex-1 text-center font-bold text-gray-800 mr-10">利用履歴</h2>
+      </div>
+      
+      <div className="flex-1 overflow-y-auto p-4 space-y-3">
+        {transactions.map(tx => (
+          <div key={tx.id} className="bg-white p-4 rounded-2xl shadow-sm flex items-center justify-between">
+            <div className="flex items-center space-x-4">
+              <div className={`p-3 rounded-full ${tx.type === 'payment' ? 'bg-red-50 text-red-500' : 'bg-blue-50 text-blue-500'}`}>
+                {tx.type === 'payment' ? <Store size={24} /> : <ArrowDownCircle size={24} />}
+              </div>
+              <div>
+                <p className="font-bold text-gray-800">{tx.title}</p>
+                <p className="text-sm text-gray-400">{tx.date}</p>
+              </div>
+            </div>
+            <span className={`font-bold text-lg ${tx.type === 'payment' ? 'text-gray-800' : 'text-blue-600'}`}>
+              {tx.type === 'payment' ? '' : '+'} {tx.amount.toLocaleString()}円
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
+  // --- App Shell ---
+  return (
+    <div className="flex justify-center items-center min-h-screen bg-gray-200 p-4 sm:p-8 font-sans">
+      <div className="w-full max-w-[400px] h-[800px] max-h-screen bg-white rounded-[40px] shadow-2xl overflow-hidden relative border-[8px] border-gray-800">
+        {/* スマホのノッチ（カメラ穴）の装飾 */}
+        <div className="absolute top-0 left-1/2 transform -translate-x-1/2 w-40 h-6 bg-gray-800 rounded-b-3xl z-50"></div>
+        
+        {/* コンテンツエリア */}
+        <div className="w-full h-full overflow-hidden pb-6">
+          {view === 'home' && renderHome()}
+          {view === 'show_qr' && renderShowQR()}
+          {view === 'scan_qr' && renderScanQR()}
+          {view === 'confirm_pay' && renderConfirmPay()}
+          {view === 'success' && renderSuccess()}
+          {view === 'history' && renderHistory()}
+        </div>
+      </div>
+    </div>
+  );
+}
+
